@@ -10,13 +10,15 @@ from core.telemetry import record_milestone, record_telemetry, MilestoneType, Re
 from services.resources import register_all_resources
 from transport.plugin_registry import PluginRegistry
 from transport.plugin_hub import PluginHub
+from services.agent_dashboard import render_dashboard_html
+from services.agent_registry import get_agent_registry
 from services.custom_tool_service import (
     CustomToolService,
     resolve_project_id_for_unity_instance,
 )
 from core.config import config
 from starlette.routing import WebSocketRoute
-from starlette.responses import JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse
 import argparse
 import asyncio
 
@@ -542,6 +544,22 @@ def create_mcp_server(project_scoped_tools: bool) -> FastMCP:
                 return JSONResponse({"success": True, "instances": instances})
             except Exception as e:
                 return JSONResponse({"success": False, "error": str(e)}, status_code=500)
+
+        @mcp.custom_route("/api/agents", methods=["GET"])
+        async def agents_route(_: Request) -> JSONResponse:
+            """REST endpoint listing registered AI agents for the dashboard/CLI."""
+            agents = [agent.to_dict()
+                      for agent in get_agent_registry().list_agents()]
+            return JSONResponse({
+                "success": True,
+                "agent_count": len(agents),
+                "agents": agents,
+            })
+
+        @mcp.custom_route("/dashboard/agents", methods=["GET"])
+        async def agents_dashboard_route(_: Request) -> HTMLResponse:
+            """Live dashboard of registered AI agents and their roles."""
+            return HTMLResponse(render_dashboard_html())
 
         @mcp.custom_route("/api/custom-tools", methods=["GET"])
         async def cli_custom_tools_route(request: Request) -> JSONResponse:

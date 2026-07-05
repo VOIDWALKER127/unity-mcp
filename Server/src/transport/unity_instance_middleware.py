@@ -11,6 +11,7 @@ import time
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 
 from core.config import config
+from services.agent_registry import get_agent_registry, get_agent_session_key
 from services.registry import get_registered_tools
 from transport.plugin_hub import PluginHub
 
@@ -409,9 +410,23 @@ class UnityInstanceMiddleware(Middleware):
             if session_id is not None:
                 await ctx.set_state("unity_session_id", session_id)
 
+    async def _record_agent_activity(self, context: MiddlewareContext) -> None:
+        """Refresh the calling session's agent dashboard entry (if registered)."""
+        try:
+            ctx = context.fastmcp_context
+            session_key = get_agent_session_key(ctx)
+            tool_name = getattr(
+                getattr(context, "message", None), "name", None)
+            unity_instance = await ctx.get_state("unity_instance")
+            get_agent_registry().record_activity(
+                session_key, tool_name, unity_instance)
+        except Exception:
+            logger.debug("Agent activity recording failed", exc_info=True)
+
     async def on_call_tool(self, context: MiddlewareContext, call_next):
         """Inject active Unity instance into tool context if available."""
         await self._inject_unity_instance(context)
+        await self._record_agent_activity(context)
         return await call_next(context)
 
     async def on_read_resource(self, context: MiddlewareContext, call_next):

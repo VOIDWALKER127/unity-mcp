@@ -263,6 +263,7 @@ def register_commands():
         ("cli.commands.audio", "audio"),
         ("cli.commands.ui", "ui"),
         ("cli.commands.instance", "instance"),
+        ("cli.commands.agents", "agents"),
         ("cli.commands.shader", "shader"),
         ("cli.commands.vfx", "vfx"),
         ("cli.commands.batch", "batch"),

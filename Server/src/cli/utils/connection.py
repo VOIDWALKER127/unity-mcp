@@ -217,6 +217,46 @@ def run_list_instances(config: Optional[CLIConfig] = None) -> Dict[str, Any]:
     return asyncio.run(list_unity_instances(config))
 
 
+async def list_agents(config: Optional[CLIConfig] = None) -> Dict[str, Any]:
+    """List AI agents registered on the MCP server.
+
+    Args:
+        config: Optional CLI configuration
+
+    Returns:
+        Dict with list of registered agents
+    """
+    cfg = config or get_config()
+    url = f"http://{cfg.host}:{cfg.port}/api/agents"
+
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, timeout=10)
+            response.raise_for_status()
+            return response.json()
+    except httpx.ConnectError as e:
+        raise UnityConnectionError(
+            f"Cannot connect to Unity MCP server at {cfg.host}:{cfg.port}. "
+            f"Make sure the server is running in HTTP mode.\n"
+            f"Error: {e}"
+        )
+    except httpx.TimeoutException:
+        raise UnityConnectionError(
+            "Connection to the MCP server timed out while listing agents."
+        )
+    except httpx.HTTPStatusError as e:
+        raise UnityConnectionError(
+            f"HTTP error from server: {e.response.status_code} - {e.response.text}"
+        )
+    except Exception as e:
+        raise UnityConnectionError(f"Unexpected error: {e}")
+
+
+def run_list_agents(config: Optional[CLIConfig] = None) -> Dict[str, Any]:
+    """Synchronous wrapper for list_agents."""
+    return asyncio.run(list_agents(config))
+
+
 async def list_custom_tools(config: Optional[CLIConfig] = None) -> Dict[str, Any]:
     """List custom tools registered for the active Unity project."""
     cfg = config or get_config()
